@@ -27,8 +27,13 @@
 ;; calls, completely testable at the REPL with no terminal involved:
 
 (defun update (model msg)
+  ;; copy-app-model takes ONE argument (the struct) and returns a shallow copy;
+  ;; it has no keyword arguments. So: copy first, then set the slot on the copy.
+  ;; The original model is never touched, which is what keeps update pure.
   (case msg
-    (:key-q (copy-app-model model :quit? t))
+    (:key-q (let ((new (copy-app-model model)))
+              (setf (app-model-quit? new) t)
+              new))
     (t model)))
 
 ;; The fact that you can call (update (make-app-model) :key-q) at a plain SBCL
@@ -45,6 +50,14 @@
 ;;
 ;; Then the imperative shell is the thin, boring bit that ties it together and
 ;; is the only code allowed to touch the FFI:
+
+;; NOTE: run-app is a sketch. These pieces are NOT written yet, so loading this
+;; file gives "undefined function" style warnings, and run-app can't run:
+;;   - view                      (model -> render tree)
+;;   - render-tree->notcurses!   (render tree -> %ncplane-putstr-yx calls)
+;;   - ncinput->plist            (foreign ncinput struct -> plain plist)
+;; Also, %notcurses-get-nblock returns immediately when no key is waiting, so a
+;; real loop needs a short (sleep 0.01) like start04 has, or it spins the CPU.
 
 (defun run-app (nc stdplane initial-model)
   (with-foreign-object (ni '(:struct ncinput))
